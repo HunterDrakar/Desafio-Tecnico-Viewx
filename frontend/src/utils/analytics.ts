@@ -137,15 +137,15 @@ export function sortReels(
 export function filterReels(
   reels: ReelData[],
   captionQuery: string,
-  fbOnly: boolean
+  crosspostOnly: boolean
 ): ReelData[] {
   let result = reels;
   if (captionQuery.trim()) {
     const q = captionQuery.toLowerCase();
     result = result.filter((r) => r.caption?.toLowerCase().includes(q));
   }
-  if (fbOnly) {
-    result = result.filter((r) => r.is_crossposted_to_fb === true);
+  if (crosspostOnly) {
+    result = result.filter((r) => !!r.crosspost);
   }
   return result;
 }

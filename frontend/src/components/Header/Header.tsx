@@ -9,7 +9,7 @@ export default function Header() {
         VIEWX
       </h1>
       <p className="font-sans text-[15px] text-text-tertiary tracking-widest uppercase">
-        Instagram Reels Intelligence
+        Short-form Video Intelligence
       </p>
     </header>
   );

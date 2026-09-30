@@ -1,5 +1,5 @@
 import { useState, useCallback, useMemo } from "react";
-import type { ReelData } from "../api/types";
+import type { Platform, ReelData } from "../api/types";
 import { fetchReels, ScrapeError } from "../api/client";
 import {
   sortReels,
@@ -15,6 +15,7 @@ interface UseReelsState {
   error: string | null;
   errorStatus: number | null;
   username: string | null;
+  platform: Platform;
   method: string | null;
 }
 
@@ -25,37 +26,38 @@ export function useReels() {
     error: null,
     errorStatus: null,
     username: null,
+    platform: "instagram",
     method: null,
   });
 
-  // Sort & Filter state
   const [sortField, setSortField] = useState<SortField>("date");
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [captionQuery, setCaptionQuery] = useState("");
-  const [fbOnly, setFbOnly] = useState(false);
+  const [crosspostOnly, setCrosspostOnly] = useState(false);
 
-  // Selected reels for comparison
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
-  const search = useCallback(async (username: string) => {
+  const search = useCallback(async (username: string, platform: Platform) => {
     setState({
       reels: [],
       isLoading: true,
       error: null,
       errorStatus: null,
       username: username.replace(/^@/, ""),
+      platform,
       method: null,
     });
     setSelectedIds(new Set());
 
     try {
-      const data = await fetchReels(username);
+      const data = await fetchReels(username, platform);
       setState({
         reels: data.reels,
         isLoading: false,
         error: null,
         errorStatus: null,
         username: data.username,
+        platform: data.platform,
         method: data.method,
       });
     } catch (err) {
@@ -73,20 +75,17 @@ export function useReels() {
     }
   }, []);
 
-  // Derived: filtered + sorted reels
   const processedReels = useMemo(() => {
-    let result = filterReels(state.reels, captionQuery, fbOnly);
+    let result = filterReels(state.reels, captionQuery, crosspostOnly);
     result = sortReels(result, sortField, sortDirection);
     return result;
-  }, [state.reels, captionQuery, fbOnly, sortField, sortDirection]);
+  }, [state.reels, captionQuery, crosspostOnly, sortField, sortDirection]);
 
-  // Derived: metrics from all reels (not filtered)
   const metrics = useMemo(
     () => calculateMetrics(state.reels),
     [state.reels]
   );
 
-  // Toggle selection for comparison
   const toggleSelected = useCallback((shortcode: string) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
@@ -110,15 +109,12 @@ export function useReels() {
     ...state,
     processedReels,
     metrics,
-    // Sort & Filter
     sortField, setSortField,
     sortDirection, setSortDirection,
     captionQuery, setCaptionQuery,
-    fbOnly, setFbOnly,
-    // Compare
+    crosspostOnly, setCrosspostOnly,
     selectedIds, selectedReels,
     toggleSelected, clearSelected,
-    // Actions
     search,
   };
 }

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { ReelData } from "../../api/types";
+import type { Platform, ReelData } from "../../api/types";
 import type { ProfileMetrics } from "../../utils/analytics";
 import { exportCsv } from "../../utils/exportCsv";
 import ReelCard from "../ReelCard/ReelCard";
@@ -8,6 +8,7 @@ interface Props {
   reels: ReelData[];
   allReels: ReelData[];
   username: string;
+  platform: Platform;
   metrics: ProfileMetrics;
   selectedIds: Set<string>;
   onToggleSelect: (shortcode: string) => void;
@@ -17,6 +18,7 @@ export default function ReelsList({
   reels,
   allReels,
   username,
+  platform,
   metrics,
   selectedIds,
   onToggleSelect,
@@ -27,7 +29,7 @@ export default function ReelsList({
     setPdfLoading(true);
     try {
       const { exportPdf } = await import("../../utils/exportPdf");
-      await exportPdf(allReels, username);
+      await exportPdf(allReels, username, platform);
     } finally {
       setPdfLoading(false);
     }
@@ -41,12 +43,12 @@ export default function ReelsList({
             @{username}
           </span>
           <span className="font-mono text-[13px] text-text-tertiary">
-            {reels.length} reels
+            {reels.length} {platform === "tiktok" ? "videos" : "reels"}
           </span>
         </h2>
         <div className="flex items-center gap-2">
           <button
-            onClick={() => exportCsv(allReels, username)}
+            onClick={() => exportCsv(allReels, username, platform)}
             className="text-xs font-medium text-text-secondary
               bg-bg-surface border border-border-glass rounded-lg px-4 py-2
               hover:border-accent/30 hover:text-accent transition-all duration-150

@@ -9,6 +9,7 @@ import MetricsDashboard from "./components/MetricsDashboard/MetricsDashboard";
 import SortFilterBar from "./components/SortFilterBar/SortFilterBar";
 import ReelsList from "./components/ReelsList/ReelsList";
 import CompareModal from "./components/CompareModal/CompareModal";
+import type { Platform } from "./api/types";
 
 export default function App() {
   const {
@@ -18,17 +19,19 @@ export default function App() {
     error,
     errorStatus,
     username,
+    platform,
     metrics,
     sortField, setSortField,
     sortDirection, setSortDirection,
     captionQuery, setCaptionQuery,
-    fbOnly, setFbOnly,
+    crosspostOnly, setCrosspostOnly,
     selectedIds, selectedReels,
     toggleSelected, clearSelected,
     search,
   } = useReels();
 
   const [compareOpen, setCompareOpen] = useState(false);
+  const [activePlatform, setActivePlatform] = useState<Platform>("instagram");
 
   const hasResults = reels.length > 0 && !isLoading && username;
   const canCompare = selectedIds.size >= 2;
@@ -38,7 +41,12 @@ export default function App() {
       <Background />
       <main className="relative z-10 min-h-screen">
         <Header />
-        <SearchBar onSearch={search} isLoading={isLoading} />
+        <SearchBar
+          platform={activePlatform}
+          onPlatformChange={setActivePlatform}
+          onSearch={(u) => search(u, activePlatform)}
+          isLoading={isLoading}
+        />
 
         {isLoading && <LoadingState username={username} />}
 
@@ -46,11 +54,10 @@ export default function App() {
           <ErrorState
             message={error}
             status={errorStatus}
-            onRetry={username ? () => search(username) : undefined}
+            onRetry={username ? () => search(username, activePlatform) : undefined}
           />
         )}
 
-        {/* Empty state */}
         {!isLoading && !error && reels.length === 0 && (
           <div className="flex flex-col items-center justify-center py-24 px-6 animate-fade-in-up [animation-delay:0.2s]">
             <svg className="w-12 h-12 text-text-tertiary/50 mb-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
@@ -58,10 +65,12 @@ export default function App() {
               <line x1="21" y1="21" x2="16.65" y2="16.65" />
             </svg>
             <p className="text-text-tertiary text-center text-[15px]">
-              Digite um <span className="font-mono text-text-secondary">@username</span> para analisar os Reels
+              Digite um <span className="font-mono text-text-secondary">@username</span> para analisar
             </p>
             <p className="text-text-tertiary/60 text-center text-xs mt-2">
-              ex: coringa, adidas, nike
+              {activePlatform === "instagram"
+                ? "ex: coringa, adidas, nike"
+                : "ex: tiktok, charlidamelio, khaby.lame"}
             </p>
           </div>
         )}
@@ -70,19 +79,21 @@ export default function App() {
           <>
             <MetricsDashboard metrics={metrics} />
             <SortFilterBar
+              platform={platform}
               sortField={sortField}
               sortDirection={sortDirection}
               captionQuery={captionQuery}
-              fbOnly={fbOnly}
+              crosspostOnly={crosspostOnly}
               onSortField={setSortField}
               onSortDirection={setSortDirection}
               onCaptionQuery={setCaptionQuery}
-              onFbOnly={setFbOnly}
+              onCrosspostOnly={setCrosspostOnly}
             />
             <ReelsList
               reels={processedReels}
               allReels={reels}
               username={username}
+              platform={platform}
               metrics={metrics}
               selectedIds={selectedIds}
               onToggleSelect={toggleSelected}
@@ -90,7 +101,6 @@ export default function App() {
           </>
         )}
 
-        {/* Floating compare button */}
         {canCompare && (
           <button
             onClick={() => setCompareOpen(true)}
@@ -106,7 +116,6 @@ export default function App() {
           </button>
         )}
 
-        {/* Compare modal */}
         {compareOpen && canCompare && (
           <CompareModal
             reels={selectedReels}

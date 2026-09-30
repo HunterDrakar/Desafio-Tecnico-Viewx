@@ -1,0 +1,92 @@
+PREPARAÇÃO PARA ENTREVISTA - VIEWX
+
+=== POR QUE PYTHON + FASTAPI? ===
+
+"Escolhi Python porque o ecossistema de scraping é muito mais maduro. A curl_cffi, que uso pra emular o fingerprint TLS do Chrome, só existe em Python. O Playwright também tem suporte nativo. E o FastAPI é async por padrão, então o servidor não trava esperando o scraping terminar."
+
+Se perguntarem sobre Node: "Poderia ter feito com Puppeteer no Node, mas a curl_cffi não tem equivalente em JS. Teria que depender só do browser headless, que é 10x mais lento."
+
+
+=== POR QUE REACT + VITE? ===
+
+"React porque é o framework que mais domino e o mercado usa. Vite porque o Create React App foi descontinuado e o Vite é o substituto recomendado — build mais rápido, HMR instantâneo, e configuração mínima. TypeScript pra ter tipagem forte e pegar erros antes de rodar."
+
+
+=== POR QUE TAILWIND? ===
+
+"Começei com CSS Modules mas migrei pra Tailwind v4 porque é mais padronizado. Qualquer dev que pegar o código entende. Usei o @theme do v4 pra definir os design tokens extraídos do viewx.com.br, então as cores, fontes e espaçamentos seguem a marca de vocês."
+
+
+=== POR QUE DOIS MÉTODOS DE SCRAPING? ===
+
+"O Instagram bloqueia bots. A abordagem primária usa curl_cffi que emula o fingerprint TLS do Chrome — é rápido, 2-3 segundos, mas pode falhar se o Instagram detectar algo. O fallback com Playwright abre um browser real, navega na página e intercepta as respostas da rede. É mais lento (15-30s) mas funciona quase sempre porque pra o Instagram é indistinguível de um humano."
+
+
+=== COMO FUNCIONA O SCRAPING TECNICAMENTE? ===
+
+"Primeiro visito a página do perfil pra pegar os cookies de sessão — csrftoken, datr, ig_did. Sem esses cookies, o Instagram retorna 401. Depois uso esses cookies pra chamar o endpoint interno /api/v1/clips/user/ que retorna os reels em JSON, com paginação via max_id. Se isso falhar, o Playwright abre Chromium headless e eu intercepto as respostas da rede com page.on('response'). Não faço parse de HTML — intercepto os mesmos dados que o browser recebe."
+
+
+=== POR QUE CURL_CFFI E NÃO REQUESTS/HTTPX? ===
+
+"O Instagram faz TLS fingerprinting. Requests e httpx têm fingerprint de Python, que o Instagram detecta e bloqueia. A curl_cffi usa libcurl por baixo e consegue emular o fingerprint exato do Chrome. É a diferença entre 403 e 200."
+
+
+=== POR QUE CACHE IN-MEMORY E NÃO REDIS? ===
+
+"Pra esse caso, um dicionário Python com TTL de 5 minutos resolve. Redis seria over-engineering pra uma instância única. Se fosse escalar pra múltiplas instâncias, aí sim precisaria de Redis pra compartilhar o cache."
+
+
+=== COMO FUNCIONA A DETECÇÃO DE CROSS-POST PRO FACEBOOK? ===
+
+"O Instagram não tem um campo explícito 'compartilhado no Facebook'. Então uso heurísticas nos metadados que a API retorna. Verifico campos como crosspost_metadata, share_to_facebook, fb_like_count, fb_play_count. Se algum desses indica atividade no Facebook, marco como true. Se os campos existem mas não indicam, marco false. Se não tenho dados, retorno null. Documentei no README que é uma heurística e pode ter falsos negativos."
+
+
+=== POR QUE LAZY LOAD DO JSPDF? ===
+
+"O jsPDF tem quase 400KB. Se importo estaticamente, todo mundo baixa isso mesmo quem nunca vai exportar PDF. Com import() dinâmico, o Vite separa em chunk e só carrega quando o usuário clica em 'Exportar PDF'. O bundle principal caiu de 650KB pra 225KB."
+
+
+=== POR QUE NÃO USOU UMA BIBLIOTECA DE UI (MUI, CHAKRA)? ===
+
+"Porque queria alinhar o visual com o design system de vocês. Extraí os tokens do viewx.com.br (Geist, paleta escura, accent laranja, border radius) e apliquei direto no Tailwind. Uma lib de UI imporia o visual dela e eu perderia esse alinhamento."
+
+
+=== COMO FUNCIONA O DOCKER? ===
+
+"São dois containers: backend (Python + Playwright + Chromium) e frontend (nginx servindo o build do React). O nginx faz proxy reverso — qualquer request pra /api/ é redirecionado pro backend. O docker-compose tem health check no backend e o frontend só sobe quando o backend tá pronto. Um comando sobe tudo."
+
+
+=== COMO FUNCIONA A COMPARAÇÃO DE REELS? ===
+
+"O usuário clica no checkbox de até 4 reels. Os IDs selecionados ficam num Set no estado do React. Quando clica em 'Comparar', abre um modal com os reels lado a lado e barras visuais proporcionais — a barra maior é o reel com mais views/likes/comments, e as outras são proporcionais."
+
+
+=== O QUE SÃO OS BADGES 'TOP' E 'ACIMA'? ===
+
+"São relativos ao perfil. Calculo a média de views de todos os 20 reels. Se um reel tem mais de 2x a média, é 'Top'. Se tá acima da média, é 'Acima'. Isso é mais útil que thresholds fixos porque se adapta a qualquer tamanho de perfil — funciona tanto pra um perfil com 500 views quanto pra um com 50 milhões."
+
+
+=== E O ENGAGEMENT RATE? ===
+
+"É (likes + comentários) / views * 100. Mostra a porcentagem de quem assistiu e interagiu. Um reel com 1M de views e 1% de engagement é menos engajado que um com 10K views e 5%."
+
+
+=== O QUE FARIA COM MAIS TEMPO? ===
+
+"Testes automatizados — tanto pro scraper quanto pros componentes React. Um painel de histórico pra comparar a evolução do perfil ao longo do tempo. E melhorar a detecção de cross-post com mais campos ou até tentando verificar diretamente no Facebook."
+
+
+=== COMO A IA AJUDOU E ONDE VOCÊ INTERVEIO? ===
+
+"Usei Claude Code pra acelerar. A IA gerou o boilerplate, os scrapers, os componentes. Mas as decisões foram minhas — stack, arquitetura, priorizar o frontend. A IA tentou usar GraphQL com doc_ids que estavam expirados, fui eu que pesquisei no DevTools e achei o endpoint de clips que é mais estável. O scraper falhava com 401 até eu descobrir que precisava visitar a página do perfil antes pra pegar os cookies. Também usei o Claude no Chrome pra extrair os design tokens do viewx.com.br. Entendo cada linha do código."
+
+
+=== POR QUE PRIORIZOU O FRONTEND? ===
+
+"Porque o problema real é o time de marketing que anota dados na mão. O scraper é o motor, mas se a interface não mostrar os dados de forma clara e acionável, o produto não serve. Dashboard com métricas, filtros, exportação CSV/PDF — são as coisas que o time de marketing realmente usaria no dia a dia."
+
+
+=== LIMITAÇÕES? ===
+
+"O Instagram pode mudar os endpoints a qualquer momento. Rate limiting pode bloquear IPs sob uso intensivo. Thumbnails expiram em algumas horas. A detecção de cross-post é heurística. E o cache é in-memory, então se o servidor reiniciar, perde tudo. Pra produção real, precisaria de Redis, rotação de IPs, e monitoramento."

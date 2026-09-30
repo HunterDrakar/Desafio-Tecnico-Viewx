@@ -1,4 +1,4 @@
-import type { ReelData } from "../api/types";
+import type { Platform, ReelData } from "../api/types";
 import { calculateMetrics, getEngagementRate } from "./analytics";
 
 function fmtNum(n: number | null): string {
@@ -6,13 +6,23 @@ function fmtNum(n: number | null): string {
   return n.toLocaleString("pt-BR");
 }
 
-export async function exportPdf(reels: ReelData[], username: string): Promise<void> {
+const PLATFORM_LABELS: Record<Platform, string> = {
+  instagram: "Instagram Reels Intelligence",
+  tiktok: "TikTok Video Intelligence",
+};
+
+export async function exportPdf(
+  reels: ReelData[],
+  username: string,
+  platform: Platform
+): Promise<void> {
   const { jsPDF } = await import("jspdf");
   const autoTable = (await import("jspdf-autotable")).default;
 
   const doc = new jsPDF();
   const metrics = calculateMetrics(reels);
   const pageWidth = doc.internal.pageSize.getWidth();
+  const platformLabel = PLATFORM_LABELS[platform];
 
   // Header
   doc.setFontSize(22);
@@ -21,7 +31,7 @@ export async function exportPdf(reels: ReelData[], username: string): Promise<vo
   doc.setFontSize(10);
   doc.setFont("helvetica", "normal");
   doc.setTextColor(120);
-  doc.text("Instagram Reels Intelligence", 14, 26);
+  doc.text(platformLabel, 14, 26);
 
   doc.setFontSize(14);
   doc.setTextColor(0);
@@ -30,7 +40,7 @@ export async function exportPdf(reels: ReelData[], username: string): Promise<vo
   doc.setFontSize(9);
   doc.setFont("helvetica", "normal");
   doc.setTextColor(120);
-  doc.text(`Gerado em ${new Date().toLocaleDateString("pt-BR")} | ${reels.length} reels analisados`, 14, 44);
+  doc.text(`Gerado em ${new Date().toLocaleDateString("pt-BR")} | ${reels.length} ${platform === "tiktok" ? "videos" : "reels"} analisados`, 14, 44);
 
   // Seção 1: Métricas Resumo
   doc.setFontSize(12);
@@ -45,9 +55,9 @@ export async function exportPdf(reels: ReelData[], username: string): Promise<vo
       ["Total Views", fmtNum(metrics.totalViews)],
       ["Total Likes", fmtNum(metrics.totalLikes)],
       ["Total Comentarios", fmtNum(metrics.totalComments)],
-      ["Media Views/Reel", fmtNum(Math.round(metrics.avgViews))],
-      ["Media Likes/Reel", fmtNum(Math.round(metrics.avgLikes))],
-      ["Media Comentarios/Reel", fmtNum(Math.round(metrics.avgComments))],
+      ["Media Views", fmtNum(Math.round(metrics.avgViews))],
+      ["Media Likes", fmtNum(Math.round(metrics.avgLikes))],
+      ["Media Comentarios", fmtNum(Math.round(metrics.avgComments))],
       ["Engagement Rate Medio", `${metrics.avgEngagementRate.toFixed(2)}%`],
       ["Frequencia de Posts", `a cada ${metrics.postFrequencyDays.toFixed(1)} dias`],
     ],
@@ -57,11 +67,10 @@ export async function exportPdf(reels: ReelData[], username: string): Promise<vo
     margin: { left: 14, right: 14 },
   });
 
-  // Seção 2: Tabela de Reels com links clicáveis
   const tableY = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 12;
   doc.setFontSize(12);
   doc.setFont("helvetica", "bold");
-  doc.text("Detalhes dos Reels", 14, tableY);
+  doc.text("Detalhes", 14, tableY);
 
   const reelRows = reels.map((r, i) => [
     String(i + 1),
@@ -99,7 +108,6 @@ export async function exportPdf(reels: ReelData[], username: string): Promise<vo
     },
   });
 
-  // Seção 3: Top Hashtags
   if (metrics.topHashtags.length > 0) {
     const hashY = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 12;
 
@@ -135,19 +143,18 @@ export async function exportPdf(reels: ReelData[], username: string): Promise<vo
     }
   }
 
-  // Footer
   const pageCount = doc.getNumberOfPages();
   for (let i = 1; i <= pageCount; i++) {
     doc.setPage(i);
     doc.setFontSize(8);
     doc.setTextColor(150);
     doc.text(
-      `VIEWX - Instagram Reels Intelligence | Pagina ${i} de ${pageCount}`,
+      `VIEWX - ${platformLabel} | Pagina ${i} de ${pageCount}`,
       pageWidth / 2,
       doc.internal.pageSize.getHeight() - 8,
       { align: "center" }
     );
   }
 
-  doc.save(`viewx_${username}_relatorio.pdf`);
+  doc.save(`viewx_${platform}_${username}_relatorio.pdf`);
 }

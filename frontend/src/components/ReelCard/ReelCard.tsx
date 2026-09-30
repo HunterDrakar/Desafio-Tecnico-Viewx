@@ -62,9 +62,12 @@ export default memo(function ReelCard({ reel, index, avgViews, selected, onToggl
 
           {/* Top-right badges */}
           <div className="absolute top-2 right-2 flex gap-1.5 z-10">
-            {reel.is_crossposted_to_fb === true && (
-              <span className="font-mono text-[11px] font-semibold text-white bg-accent-fb px-2 py-0.5 rounded-md tracking-wide">
-                FB
+            {reel.crosspost && (
+              <span
+                title={`Cross-posted para ${reel.crosspost}`}
+                className="font-mono text-[11px] font-semibold text-white bg-accent-fb px-2 py-0.5 rounded-md tracking-wide uppercase"
+              >
+                {reel.crosspost === "facebook" ? "FB" : reel.crosspost.slice(0, 2)}
               </span>
             )}
             {badge && (

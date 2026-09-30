@@ -1,4 +1,4 @@
-import type { ScrapeResponse } from "./types";
+import type { Platform, ScrapeResponse } from "./types";
 
 export class ScrapeError extends Error {
   constructor(
@@ -10,11 +10,14 @@ export class ScrapeError extends Error {
   }
 }
 
-export async function fetchReels(username: string): Promise<ScrapeResponse> {
+export async function fetchReels(
+  username: string,
+  platform: Platform
+): Promise<ScrapeResponse> {
   const res = await fetch("/api/reels", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username }),
+    body: JSON.stringify({ username, platform }),
     signal: AbortSignal.timeout(120_000),
   });
 

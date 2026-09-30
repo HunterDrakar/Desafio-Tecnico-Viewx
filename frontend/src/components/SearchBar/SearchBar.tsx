@@ -1,11 +1,24 @@
 import { useState, type FormEvent } from "react";
+import type { Platform } from "../../api/types";
 
 interface Props {
+  platform: Platform;
+  onPlatformChange: (p: Platform) => void;
   onSearch: (username: string) => void;
   isLoading: boolean;
 }
 
-export default function SearchBar({ onSearch, isLoading }: Props) {
+const PLATFORMS: { value: Platform; label: string }[] = [
+  { value: "instagram", label: "Instagram" },
+  { value: "tiktok", label: "TikTok" },
+];
+
+export default function SearchBar({
+  platform,
+  onPlatformChange,
+  onSearch,
+  isLoading,
+}: Props) {
   const [value, setValue] = useState("");
 
   function handleSubmit(e: FormEvent) {
@@ -18,9 +31,29 @@ export default function SearchBar({ onSearch, isLoading }: Props) {
 
   return (
     <form
-      className="flex justify-center px-6 mb-12 animate-fade-in-up [animation-delay:0.1s]"
+      className="flex flex-col items-center gap-3 px-6 mb-12 animate-fade-in-up [animation-delay:0.1s]"
       onSubmit={handleSubmit}
     >
+      {/* Platform toggle */}
+      <div className="flex gap-1 bg-bg-surface border border-border-glass rounded-full p-1">
+        {PLATFORMS.map((p) => (
+          <button
+            key={p.value}
+            type="button"
+            onClick={() => onPlatformChange(p.value)}
+            disabled={isLoading}
+            className={`text-xs font-medium px-4 py-1.5 rounded-full transition-all duration-150
+              ${platform === p.value
+                ? "bg-gradient-to-br from-accent to-accent-ring text-white shadow-[0_2px_8px_rgba(255,107,74,0.3)]"
+                : "text-text-secondary hover:text-text-primary"
+              }
+              disabled:opacity-50 disabled:cursor-not-allowed`}
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
+
       <div
         className={`flex items-center w-full max-w-[480px] bg-bg-glass backdrop-blur-[20px]
           border border-border-glass rounded-3xl pl-6 pr-1 py-1
@@ -44,7 +77,7 @@ export default function SearchBar({ onSearch, isLoading }: Props) {
           autoFocus
         />
         <button
-          aria-label="Buscar reels"
+          aria-label="Buscar"
           className="flex items-center justify-center w-11 h-11 rounded-full shrink-0
             bg-gradient-to-br from-accent to-accent-ring text-white
             transition-all duration-150 ease-out

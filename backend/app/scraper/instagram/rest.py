@@ -7,14 +7,9 @@ Nao usa API oficial -- faz scraping dos endpoints internos do Instagram.
 from datetime import datetime, timezone
 
 from curl_cffi import requests as curl_requests
-from curl_cffi.requests.errors import RequestsError
 
 from app.models import ReelData
-
-
-class RateLimitError(Exception):
-    """Instagram retornou rate limit (401/429)."""
-    pass
+from app.scraper.base import RateLimitError, clean_caption
 
 
 def _check_rate_limit(resp: curl_requests.Response) -> None:
@@ -24,14 +19,6 @@ def _check_rate_limit(resp: curl_requests.Response) -> None:
             "Instagram limitou as requisicoes. Tente novamente em alguns minutos."
         )
 
-
-def _clean_caption(text: str | None) -> str | None:
-    """Limpa surrogates quebrados e caracteres invalidos de captions."""
-    if not text:
-        return text
-    return text.encode("utf-8", errors="surrogateescape").decode(
-        "utf-8", errors="replace"
-    )
 
 IG_APP_ID = "936619743392459"
 
@@ -127,36 +114,32 @@ def parse_reel(item: dict) -> ReelData:
 
     shortcode = media.get("code", "")
 
-    # Timestamp
     taken_at = media.get("taken_at")
     published_at = None
     if taken_at:
         published_at = datetime.fromtimestamp(taken_at, tz=timezone.utc)
 
-    # Metricas
     views = media.get("play_count") or media.get("video_view_count")
     likes = media.get("like_count")
     comments = media.get("comment_count")
 
-    # Caption
     caption = None
     cap = media.get("caption")
     if isinstance(cap, dict):
         caption = cap.get("text")
     elif isinstance(cap, str):
         caption = cap
-    caption = _clean_caption(caption)
+    caption = clean_caption(caption)
 
-    # Thumbnail
     thumbnail_url = None
     img = media.get("image_versions2")
     if img and "candidates" in img and img["candidates"]:
         thumbnail_url = img["candidates"][0].get("url")
 
-    # Cross-post Facebook (heuristica)
-    is_crossposted = _detect_crosspost(media)
+    crosspost = _detect_crosspost(media)
 
     return ReelData(
+        platform="instagram",
         shortcode=shortcode,
         url=f"https://www.instagram.com/reel/{shortcode}/",
         published_at=published_at,
@@ -164,49 +147,36 @@ def parse_reel(item: dict) -> ReelData:
         likes=likes,
         comments=comments,
         caption=caption,
-        is_crossposted_to_fb=is_crossposted,
+        crosspost=crosspost,
         thumbnail_url=thumbnail_url,
     )
 
 
-def _detect_crosspost(media: dict) -> bool | None:
-    """Tenta detectar se o reel foi cross-posted para o Facebook."""
-    # Campos explícitos de cross-post
+def _detect_crosspost(media: dict) -> str | None:
+    """
+    Tenta detectar se o reel foi cross-posted para o Facebook.
+    Retorna "facebook" se detectado, None caso contrario ou indefinido.
+    """
     if media.get("crosspost_metadata"):
-        return True
+        return "facebook"
     if media.get("is_fb_post_from_ig_story"):
-        return True
+        return "facebook"
     if media.get("share_to_facebook"):
-        return True
+        return "facebook"
 
-    # Métricas de Facebook (indicam que o post existe no FB)
     if media.get("fb_like_count") is not None and media["fb_like_count"] > 0:
-        return True
+        return "facebook"
     if media.get("fb_play_count") is not None and media["fb_play_count"] > 0:
-        return True
+        return "facebook"
     if media.get("fb_aggregated_like_count") is not None:
-        return True
+        return "facebook"
     if media.get("fb_aggregated_comment_count") is not None:
-        return True
+        return "facebook"
 
-    # Se o compartilhamento para FB está habilitado, pode indicar cross-post
-    sharing_disabled = media.get("ig_media_sharing_disabled")
-    if sharing_disabled is False:
-        # Compartilhamento ativo, mas não é conclusivo sozinho
-        pass
-
-    # Verificamos todos os campos conhecidos -- nenhum indica cross-post
-    has_fb_fields = any(
-        media.get(k) is not None
-        for k in ("fb_like_count", "fb_play_count", "crosspost_metadata")
-    )
-    if has_fb_fields:
-        return False  # Campos existem mas não indicam cross-post
-
-    return None  # Dados insuficientes para determinar
+    return None
 
 
-async def scrape_graphql(username: str) -> list[ReelData]:
+async def scrape_rest(username: str) -> list[ReelData]:
     """Scraping completo via REST API interna. Retorna lista de ReelData."""
     session = _create_session(username)
     user_id, is_private = get_user_id(session, username)

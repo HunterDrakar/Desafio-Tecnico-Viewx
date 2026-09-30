@@ -3,14 +3,10 @@ Fallback: scraping do Instagram via Playwright com intercept de rede.
 Mais lento (~15-30s) mas mais robusto que requests direto.
 """
 
-import asyncio
-import json
-from datetime import datetime, timezone
-
 from playwright.async_api import async_playwright, Response
 
 from app.models import ReelData
-from app.scraper.graphql import parse_reel
+from app.scraper.instagram.rest import parse_reel
 
 
 async def scrape_browser(username: str) -> list[ReelData]:
@@ -46,14 +42,12 @@ async def scrape_browser(username: str) -> list[ReelData]:
         page = await context.new_page()
         page.on("response", handle_response)
 
-        # Navegar para a aba de Reels do perfil
         await page.goto(
             f"https://www.instagram.com/{username}/reels/",
             wait_until="domcontentloaded",
         )
         await page.wait_for_timeout(3000)
 
-        # Tentar fechar popup de login se aparecer
         try:
             close_btn = page.locator('button:has-text("Not now"), [aria-label="Close"]')
             if await close_btn.count() > 0:
@@ -62,7 +56,6 @@ async def scrape_browser(username: str) -> list[ReelData]:
         except Exception:
             pass
 
-        # Verificar se perfil existe / eh privado
         content = await page.content()
         if "Sorry, this page" in content or "Page Not Found" in content:
             await browser.close()
@@ -71,7 +64,6 @@ async def scrape_browser(username: str) -> list[ReelData]:
             await browser.close()
             raise ValueError(f"O perfil '@{username}' e privado")
 
-        # Scroll para carregar mais reels
         max_scrolls = 15
         for _ in range(max_scrolls):
             if len(reels_data) >= 20:
@@ -81,7 +73,6 @@ async def scrape_browser(username: str) -> list[ReelData]:
 
         await browser.close()
 
-    # Deduplica por shortcode
     seen = set()
     unique_reels = []
     for edge in reels_data:
@@ -100,7 +91,6 @@ def _try_extract_reels(data: dict) -> list[dict]:
         lambda d: d["data"]["xdt_api__v1__clips__user__connection_v2"]["edges"],
         lambda d: d["data"]["user"]["edge_felix_video_timeline"]["edges"],
         lambda d: d["data"]["xdt_api__v1__feed__user_timeline_graphql"]["edges"],
-        # Formato de clips feed
         lambda d: d["items"],
         lambda d: d["data"]["items"],
     ]

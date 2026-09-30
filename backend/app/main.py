@@ -5,12 +5,12 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.models import ScrapeRequest, ScrapeResponse
-from app.scraper.instagram import scrape_reels
-from app.scraper.graphql import RateLimitError
+from app.scraper.base import RateLimitError
+from app.scraper.orchestrator import SCRAPERS, scrape_reels
 
 logging.basicConfig(level=logging.INFO)
 
-app = FastAPI(title="Instagram Reels Scraper")
+app = FastAPI(title="Short-form Video Scraper")
 
 app.add_middleware(
     CORSMiddleware,
@@ -32,8 +32,14 @@ async def get_reels(request: ScrapeRequest):
     if not username:
         raise HTTPException(status_code=400, detail="Username nao pode ser vazio")
 
+    if request.platform not in SCRAPERS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Plataforma '{request.platform}' nao suportada",
+        )
+
     try:
-        reels, method = await scrape_reels(username)
+        reels, method = await scrape_reels(request.platform, username)
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
     except RateLimitError as e:
@@ -42,6 +48,7 @@ async def get_reels(request: ScrapeRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
     return ScrapeResponse(
+        platform=request.platform,
         username=username,
         reels=reels,
         scraped_at=datetime.now(timezone.utc),

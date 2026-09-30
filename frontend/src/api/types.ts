@@ -1,4 +1,7 @@
+export type Platform = "instagram" | "tiktok";
+
 export interface ReelData {
+  platform: Platform;
   shortcode: string;
   url: string;
   published_at: string | null;
@@ -6,11 +9,12 @@ export interface ReelData {
   likes: number | null;
   comments: number | null;
   caption: string | null;
-  is_crossposted_to_fb: boolean | null;
+  crosspost: string | null;
   thumbnail_url: string | null;
 }
 
 export interface ScrapeResponse {
+  platform: Platform;
   username: string;
   reels: ReelData[];
   scraped_at: string;
